@@ -1,6 +1,7 @@
 # RAVN x UNK Optimizer - lanzador por comando
 # Uso:  irm https://raw.githubusercontent.com/OnlyRawr/ravnx/main/RAVNxUNK.ps1 | iex
 
+& {
 $RavnUrl = "https://raw.githubusercontent.com/OnlyRawr/ravnx/main/RAVNxUNK.ps1"
 
 $ErrorActionPreference = "Stop"
@@ -4260,3 +4261,4 @@ if (-not ("UPO.Program" -as [type])) {
 
 Write-Host "  Listo. Abriendo..." -ForegroundColor Green
 [UPO.Program]::Run()
+}
