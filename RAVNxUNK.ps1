@@ -1,4 +1,4 @@
-﻿# RAVN x UNK Optimizer - lanzador por comando
+# RAVN x UNK Optimizer - lanzador por comando
 # Uso:  irm https://raw.githubusercontent.com/OnlyRawr/ravnx/main/RAVNxUNK.ps1 | iex
 
 $RavnUrl = "https://raw.githubusercontent.com/OnlyRawr/ravnx/main/RAVNxUNK.ps1"
