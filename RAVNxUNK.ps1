@@ -4252,13 +4252,43 @@ cigpKTsKICAgICAgICAgICAgICAgIFRoZW1lLkxvYWQoKTsKICAgICAgICAgICAgICAgIEFwcGxpY2F0
 ICAgICAgIH0KICAgICAgICB9CiAgICB9Cn0K
 "@
 
-if (-not ("UPO.Program" -as [type])) {
-    $codigo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($b64 -replace '\s','')))
-    Add-Type -TypeDefinition $codigo -Language CSharp -IgnoreWarnings -ReferencedAssemblies @(
-        "System.Windows.Forms","System.Drawing","System.Management","System.ServiceProcess","System.Core"
-    )
+$codigo = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($b64 -replace '\s','')))
+
+# Compila a un .exe propio (una sola vez por version) para que siga abierto aunque cierres PowerShell.
+$dir = Join-Path $env:LOCALAPPDATA "RAVNxUNK"
+$exe = Join-Path $dir "RAVNxUNK_Optimizer.exe"
+$sha = [Security.Cryptography.SHA256]::Create()
+$hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($codigo)))).Replace("-","").Substring(0,16)
+$marca = Join-Path $dir "version.txt"
+
+$listo = (Test-Path $exe) -and (Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $hash)
+if (-not $listo) {
+    try {
+        Get-Process -Name "RAVNxUNK_Optimizer" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $prov = New-Object Microsoft.CSharp.CSharpCodeProvider
+        $par = New-Object System.CodeDom.Compiler.CompilerParameters
+        $par.GenerateExecutable = $true
+        $par.GenerateInMemory = $false
+        $par.OutputAssembly = $exe
+        $par.CompilerOptions = "/target:winexe /optimize+ /platform:anycpu"
+        foreach ($r in @("System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll","System.Management.dll","System.ServiceProcess.dll")) { [void]$par.ReferencedAssemblies.Add($r) }
+        $res = $prov.CompileAssemblyFromSource($par, $codigo)
+        $errores = @($res.Errors | Where-Object { -not $_.IsWarning })
+        if ($errores.Count -gt 0) { throw ($errores | Select-Object -First 3 | ForEach-Object { $_.ToString() }) -join "`n" }
+        Set-Content -Path $marca -Value $hash -Encoding ASCII
+    } catch {
+        Write-Host "  No se pudo crear el .exe ($($_.Exception.Message)). Abriendo en esta ventana..." -ForegroundColor Yellow
+        if (-not ("UPO.Program" -as [type])) {
+            Add-Type -TypeDefinition $codigo -Language CSharp -IgnoreWarnings -ReferencedAssemblies @(
+                "System.Windows.Forms","System.Drawing","System.Management","System.ServiceProcess","System.Core"
+            )
+        }
+        [UPO.Program]::Run()
+        return
+    }
 }
 
-Write-Host "  Listo. Abriendo..." -ForegroundColor Green
-[UPO.Program]::Run()
+Start-Process -FilePath $exe -WorkingDirectory $dir
+Write-Host "  Listo. El optimizador ya esta abierto: podes cerrar esta ventana." -ForegroundColor Green
 }
